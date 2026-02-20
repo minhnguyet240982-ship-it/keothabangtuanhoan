@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="vi" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trò Chơi Bảng Tuần Hoàn</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Baloo 2', cursive; }
+    
+    .house {
+      position: relative;
+      width: 280px;
+      min-height: 400px;
+    }
+    
+    .roof {
+      width: 0;
+      height: 0;
+      border-left: 150px solid transparent;
+      border-right: 150px solid transparent;
+      border-bottom: 100px solid;
+      position: relative;
+      left: -10px;
+    }
+    
+    .roof-number {
+      position: absolute;
+      top: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: white;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    }
+    
+    .house-body {
+      width: 280px;
+      min-height: 300px;
+      border-radius: 0 0 20px 20px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    
+    .card {
+      padding: 12px 16px;
+      border-radius: 12px;
+      cursor: grab;
+      transition: all 0.3s ease;
+      font-weight: 600;
+      text-align: center;
+      user-select: none;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    
+    .card:hover {
+      transform: scale(1.05);
+      box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+    }
+    
+    .card.dragging {
+      opacity: 0.5;
+      cursor: grabbing;
+    }
+    
+    .drop-zone {
+      min-height: 50px;
+      border: 3px dashed rgba(255,255,255,0.5);
+      border-radius: 12px;
+      transition: all 0.3s ease;
+    }
+    
+    .drop-zone.drag-over {
+      background: rgba(255,255,255,0.3);
+      border-color: white;
+    }
+    
+    .star {
+      animation: twinkle 1s ease-in-out infinite;
+    }
+    
+    @keyframes twinkle {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.8; }
+    }
+    
+    @keyframes bounce-in {
+      0% { transform: scale(0); }
+      50% { transform: scale(1.2); }
+      100% { transform: scale(1); }
+    }
+    
+    .bounce-in {
+      animation: bounce-in 0.5s ease-out;
+    }
+    
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-10px); }
+      75% { transform: translateX(10px); }
+    }
+    
+    .shake {
+      animation: shake 0.5s ease-in-out;
+    }
+    
+    .leaderboard-row {
+      transition: all 0.3s ease;
+    }
+    
+    .leaderboard-row:hover {
+      transform: translateX(5px);
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+ </head>
+ <body class="h-full overflow-auto">
+  <div id="app" class="min-h-full w-full bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-800">
+   <!-- Login Screen -->
+   <div id="login-screen" class="min-h-full flex items-center justify-center p-4">
+    <div class="bg-white/95 backdrop-blur rounded-3xl p-8 max-w-md w-full shadow-2xl">
+     <div class="text-center mb-6">
+      <div class="text-6xl mb-4">
+       🧪⚗️🔬
+      </div>
+      <h1 id="game-title" class="text-3xl font-extrabold bg-gradient-to-r from-indigo-600 to-pink-600 bg-clip-text text-transparent">Bảng Tuần Hoàn</h1>
+      <p id="welcome-text" class="text-gray-600 mt-2">Chào mừng bạn đến với trò chơi!</p>
+     </div>
+     <div class="space-y-4">
+      <div>
+       <label class="block text-gray-700 font-semibold mb-2">👤 Họ và tên</label> <input type="text" id="player-name" placeholder="Nhập họ tên của bạn..." class="w-full px-4 py-3 rounded-xl border-2 border-indigo-200 focus:border-indigo-500 focus:outline-none transition-colors">
+      </div>
+      <div>
+       <label class="block text-gray-700 font-semibold mb-2">🏫 Lớp học</label> <input type="text" id="player-class" placeholder="Ví dụ: 10A1, 11B2..." class="w-full px-4 py-3 rounded-xl border-2 border-indigo-200 focus:border-indigo-500 focus:outline-none transition-colors">
+      </div><button id="start-btn" class="w-full py-4 bg-gradient-to-r from-indigo-600 to-pink-600 text-white font-bold text-xl rounded-xl hover:opacity-90 transition-opacity shadow-lg"> 🚀 Bắt đầu chơi! </button>
+     </div>
+     <div class="mt-6 pt-6 border-t border-gray-200">
+      <button id="view-leaderboard-btn" class="w-full py-3 bg-amber-500 text-white font-bold rounded-xl hover:bg-amber-600 transition-colors"> 🏆 Xem Bảng Xếp Hạng </button>
+     </div>
+    </div>
+   </div><!-- Game Screen -->
+   <div id="game-screen" class="hidden min-h-full p-4">
+    <!-- Header -->
+    <div class="text-center mb-6">
+     <h1 class="text-2xl md:text-3xl font-extrabold text-white mb-2">🧪 Kéo thẻ về đúng ngôi nhà! 🏠</h1>
+     <div class="flex justify-center gap-6 text-white">
+      <div class="bg-white/20 px-4 py-2 rounded-full">
+       <span class="font-bold">👤 </span><span id="display-name">---</span>
+      </div>
+      <div class="bg-white/20 px-4 py-2 rounded-full">
+       <span class="font-bold">⏱️ </span><span id="timer">0</span>s
+      </div>
+      <div class="bg-white/20 px-4 py-2 rounded-full">
+       <span class="font-bold">⭐ </span><span id="score">0</span> điểm
+      </div>
+     </div>
+    </div><!-- Game Area -->
+    <div class="max-w-5xl mx-auto"><!-- Houses -->
+     <div class="flex justify-center gap-12 mb-8"><!-- House Z=8 (Oxygen) -->
+      <div class="house">
+       <div class="roof" style="border-bottom-color: #3B82F6;">
+        <div class="roof-number">
+         Z = 8
+        </div>
+       </div>
+       <div class="house-body bg-blue-400 drop-zone" id="house-8" data-house="8">
+        <div class="text-white text-center font-bold mb-2">
+         🏠 Oxi
+        </div>
+       </div>
+      </div><!-- House Z=13 (Aluminum) -->
+      <div class="house">
+       <div class="roof" style="border-bottom-color: #F59E0B;">
+        <div class="roof-number">
+         Z = 13
+        </div>
+       </div>
+       <div class="house-body bg-amber-400 drop-zone" id="house-13" data-house="13">
+        <div class="text-white text-center font-bold mb-2">
+         🏠 Nhôm
+        </div>
+       </div>
+      </div>
+     </div><!-- Cards Area -->
+     <div class="bg-white/20 backdrop-blur rounded-2xl p-6 mb-6">
+      <h3 class="text-white text-center font-bold text-lg mb-4">📦 Kéo thẻ vào ngôi nhà</h3>
+      <div id="cards-container" class="flex flex-wrap justify-center gap-3">
+       <!-- Cards will be generated here -->
+      </div>
+     </div><!-- Buttons -->
+     <div class="flex gap-4 justify-center"><button id="check-btn" class="px-8 py-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white font-bold text-lg rounded-xl hover:opacity-90 transition-opacity shadow-lg"> ✅ Kiểm tra </button> <button id="reset-btn" class="px-8 py-3 bg-gradient-to-r from-orange-500 to-red-500 text-white font-bold text-lg rounded-xl hover:opacity-90 transition-opacity shadow-lg"> 🔄 Làm lại </button>
+     </div>
+    </div><!-- Result Display -->
+    <div id="result-display" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+     <div id="result-content" class="bg-white rounded-3xl p-8 max-w-md text-center bounce-in">
+      <!-- Result content will be inserted here -->
+     </div>
+    </div>
+   </div><!-- Leaderboard Screen -->
+   <div id="leaderboard-screen" class="hidden min-h-full p-4">
+    <div class="max-w-2xl mx-auto">
+     <div class="bg-white/95 backdrop-blur rounded-3xl p-8 shadow-2xl">
+      <div class="text-center mb-6">
+       <div class="text-5xl mb-2">
+        🏆
+       </div>
+       <h2 class="text-3xl font-extrabold bg-gradient-to-r from-amber-500 to-orange-600 bg-clip-text text-transparent">Bảng Xếp Hạng</h2>
+      </div>
+      <div id="leaderboard-list" class="space-y-3 max-h-96 overflow-auto">
+       <!-- Leaderboard entries will be inserted here -->
+      </div><button id="back-to-login-btn" class="mt-6 w-full py-3 bg-gradient-to-r from-indigo-600 to-pink-600 text-white font-bold rounded-xl hover:opacity-90 transition-opacity"> ← Quay lại </button>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    // Game Data
+    const cardsData = [
+      // Cards for Z=8 (Oxygen)
+      { id: 1, text: "1s² 2s² 2p⁴", house: 8, type: "electron" },
+      { id: 2, text: "Ô số 8", house: 8, type: "position" },
+      { id: 3, text: "Chu kì 2", house: 8, type: "period" },
+      { id: 4, text: "Nhóm VIA", house: 8, type: "group" },
+      { id: 5, text: "Phi kim", house: 8, type: "metal" },
+      // Cards for Z=13 (Aluminum)
+      { id: 6, text: "1s² 2s² 2p⁶ 3s² 3p¹", house: 13, type: "electron" },
+      { id: 7, text: "Ô số 13", house: 13, type: "position" },
+      { id: 8, text: "Chu kì 3", house: 13, type: "period" },
+      { id: 9, text: "Nhóm IIIA", house: 13, type: "group" },
+      { id: 10, text: "Kim loại", house: 13, type: "metal" }
+    ];
+
+    const explanations = {
+      electron: {
+        8: "Oxi (Z=8) có 8 electron, cấu hình: 1s² 2s² 2p⁴",
+        13: "Nhôm (Z=13) có 13 electron, cấu hình: 1s² 2s² 2p⁶ 3s² 3p¹"
+      },
+      position: {
+        8: "Số thứ tự ô = Số hiệu nguyên tử = 8 (Oxi)",
+        13: "Số thứ tự ô = Số hiệu nguyên tử = 13 (Nhôm)"
+      },
+      period: {
+        8: "Oxi ở chu kì 2 vì có 2 lớp electron",
+        13: "Nhôm ở chu kì 3 vì có 3 lớp electron"
+      },
+      group: {
+        8: "Oxi có 6 electron lớp ngoài cùng → Nhóm VIA",
+        13: "Nhôm có 3 electron lớp ngoài cùng → Nhóm IIIA"
+      },
+      metal: {
+        8: "Oxi là phi kim (nằm ở bên phải bảng tuần hoàn)",
+        13: "Nhôm là kim loại (nằm ở bên trái bảng tuần hoàn)"
+      }
+    };
+
+    const cardColors = {
+      electron: "bg-gradient-to-r from-purple-500 to-indigo-500 text-white",
+      position: "bg-gradient-to-r from-green-500 to-emerald-500 text-white",
+      period: "bg-gradient-to-r from-blue-500 to-cyan-500 text-white",
+      group: "bg-gradient-to-r from-pink-500 to-rose-500 text-white",
+      metal: "bg-gradient-to-r from-amber-500 to-orange-500 text-white"
+    };
+
+    // Game State
+    let currentPlayer = { name: "", class: "" };
+    let timerInterval = null;
+    let elapsedTime = 0;
+    let currentScore = 0;
+    let leaderboardData = [];
+    let draggedCard = null;
+
+    // Default Config
+    const defaultConfig = {
+      game_title: "Bảng Tuần Hoàn",
+      welcome_message: "Chào mừng bạn đến với trò chơi!",
+      background_color: "#4c1d95",
+      surface_color: "#ffffff",
+      text_color: "#1f2937",
+      primary_action_color: "#4f46e5",
+      secondary_action_color: "#f59e0b"
+    };
+
+    // Audio Context for sounds
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    let audioContext = null;
+
+    function playSuccessSound() {
+      try {
+        if (!audioContext) audioContext = new AudioContext();
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        
+        oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
+        oscillator.frequency.setValueAtTime(1100, audioContext.currentTime + 0.1);
+        oscillator.frequency.setValueAtTime(1320, audioContext.currentTime + 0.2);
+        
+        gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.4);
+        
+        oscillator.start(audioContext.currentTime);
+        oscillator.stop(audioContext.currentTime + 0.4);
+      } catch (e) {
+        console.log("Audio not supported");
+      }
+    }
+
+    function playErrorSound() {
+      try {
+        if (!audioContext) audioContext = new AudioContext();
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        
+        oscillator.type = 'sawtooth';
+        oscillator.frequency.setValueAtTime(200, audioContext.currentTime);
+        oscillator.frequency.linearRampToValueAtTime(100, audioContext.currentTime + 0.3);
+        
+        gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+        
+        oscillator.start(audioContext.currentTime);
+        oscillator.stop(audioContext.currentTime + 0.3);
+      } catch (e) {
+        console.log("Audio not supported");
+      }
+    }
+
+    // Initialize cards
+    function initializeCards() {
+      const container = document.getElementById('cards-container');
+      container.innerHTML = '';
+      
+      // Shuffle cards
+      const shuffledCards = [...cardsData].sort(() => Math.random() - 0.5);
+      
+      shuffledCards.forEach(card => {
+        const cardEl = document.createElement('div');
+        cardEl.className = `card ${cardColors[card.type]}`;
+        cardEl.draggable = true;
+        cardEl.dataset.id = card.id;
+        cardEl.dataset.house = card.house;
+        cardEl.dataset.type = card.type;
+        cardEl.textContent = card.text;
+        
+        // Drag events
+        cardEl.addEventListener('dragstart', handleDragStart);
+        cardEl.addEventListener('dragend', handleDragEnd);
+        
+        // Touch events for mobile
+        cardEl.addEventListener('touchstart', handleTouchStart, { passive: false });
+        cardEl.addEventListener('touchmove', handleTouchMove, { passive: false });
+        cardEl.addEventListener('touchend', handleTouchEnd);
+        
+        container.appendChild(cardEl);
+      });
+      
+      // Clear houses
+      document.getElementById('house-8').innerHTML = '<div class="text-white text-center font-bold mb-2">🏠 Ngôi nhà Oxi</div>';
+      document.getElementById('house-13').innerHTML = '<div class="text-white text-center font-bold mb-2">🏠 Ngôi nhà Nhôm</div>';
+    }
+
+    // Drag and Drop Handlers
+    function handleDragStart(e) {
+      draggedCard = e.target;
+      e.target.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    }
+
+    function handleDragEnd(e) {
+      e.target.classList.remove('dragging');
+      draggedCard = null;
+      document.querySelectorAll('.drop-zone').forEach(zone => {
+        zone.classList.remove('drag-over');
+      });
+    }
+
+    // Touch handlers for mobile
+    let touchStartY = 0;
+    let touchStartX = 0;
+    let touchedCard = null;
+    let placeholder = null;
+
+    function handleTouchStart(e) {
+      touchedCard = e.target;
+      const touch = e.touches[0];
+      touchStartX = touch.clientX - touchedCard.offsetLeft;
+      touchStartY = touch.clientY - touchedCard.offsetTop;
+      touchedCard.classList.add('dragging');
+      touchedCard.style.position = 'fixed';
+      touchedCard.style.zIndex = '1000';
+    }
+
+    function handleTouchMove(e) {
+      e.preventDefault();
+      if (!touchedCard) return;
+      
+      const touch = e.touches[0];
+      touchedCard.style.left = (touch.clientX - touchStartX) + 'px';
+      touchedCard.style.top = (touch.clientY - touchStartY) + 'px';
+      
+      // Check if over drop zone
+      const dropZones = document.querySelectorAll('.drop-zone');
+      dropZones.forEach(zone => {
+        const rect = zone.getBoundingClientRect();
+        if (touch.clientX >= rect.left && touch.clientX <= rect.right &&
+            touch.clientY >= rect.top && touch.clientY <= rect.bottom) {
+          zone.classList.add('drag-over');
+        } else {
+          zone.classList.remove('drag-over');
+        }
+      });
+    }
+
+    function handleTouchEnd(e) {
+      if (!touchedCard) return;
+      
+      const touch = e.changedTouches[0];
+      const dropZones = document.querySelectorAll('.drop-zone');
+      
+      dropZones.forEach(zone => {
+        const rect = zone.getBoundingClientRect();
+        if (touch.clientX >= rect.left && touch.clientX <= rect.right &&
+            touch.clientY >= rect.top && touch.clientY <= rect.bottom) {
+          zone.appendChild(touchedCard);
+        }
+        zone.classList.remove('drag-over');
+      });
+      
+      touchedCard.classList.remove('dragging');
+      touchedCard.style.position = '';
+      touchedCard.style.zIndex = '';
+      touchedCard.style.left = '';
+      touchedCard.style.top = '';
+      touchedCard = null;
+    }
+
+    // Setup drop zones
+    function setupDropZones() {
+      const dropZones = document.querySelectorAll('.drop-zone');
+      
+      dropZones.forEach(zone => {
+        zone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          zone.classList.add('drag-over');
+        });
+        
+        zone.addEventListener('dragleave', () => {
+          zone.classList.remove('drag-over');
+        });
+        
+        zone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          zone.classList.remove('drag-over');
+          if (draggedCard) {
+            zone.appendChild(draggedCard);
+          }
+        });
+      });
+      
+      // Also allow dropping back to cards container
+      const cardsContainer = document.getElementById('cards-container');
+      cardsContainer.addEventListener('dragover', (e) => {
+        e.preventDefault();
+      });
+      cardsContainer.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (draggedCard) {
+          cardsContainer.appendChild(draggedCard);
+        }
+      });
+    }
+
+    // Check answers
+    function checkAnswers() {
+      const house8 = document.getElementById('house-8');
+      const house13 = document.getElementById('house-13');
+      
+      const cards8 = house8.querySelectorAll('.card');
+      const cards13 = house13.querySelectorAll('.card');
+      
+      let correct = 0;
+      let wrong = 0;
+      let wrongDetails = [];
+      
+      cards8.forEach(card => {
+        if (card.dataset.house === '8') {
+          correct++;
+        } else {
+          wrong++;
+          wrongDetails.push({
+            text: card.textContent,
+            type: card.dataset.type,
+            correctHouse: card.dataset.house
+          });
+        }
+      });
+      
+      cards13.forEach(card => {
+        if (card.dataset.house === '13') {
+          correct++;
+        } else {
+          wrong++;
+          wrongDetails.push({
+            text: card.textContent,
+            type: card.dataset.type,
+            correctHouse: card.dataset.house
+          });
+        }
+      });
+      
+      // Check if all cards are placed
+      const cardsContainer = document.getElementById('cards-container');
+      const remainingCards = cardsContainer.querySelectorAll('.card');
+      
+      if (remainingCards.length > 0) {
+        showResultModal(false, 0, [{
+          text: "Chưa hoàn thành",
+          explanation: `Bạn còn ${remainingCards.length} thẻ chưa được đặt vào ngôi nhà!`
+        }]);
+        return;
+      }
+      
+      // Calculate score
+      const totalScore = Math.max(0, correct * 10 - wrong * 5);
+      currentScore = totalScore;
+      document.getElementById('score').textContent = totalScore;
+      
+      if (wrong === 0) {
+        // All correct!
+        playSuccessSound();
+        stopTimer();
+        showResultModal(true, totalScore);
+        saveScore(totalScore, elapsedTime);
+      } else {
+        // Some wrong
+        playErrorSound();
+        const explanationDetails = wrongDetails.map(w => ({
+          text: w.text,
+          explanation: explanations[w.type][w.correctHouse]
+        }));
+        showResultModal(false, totalScore, explanationDetails);
+      }
+    }
+
+    // Show result modal
+    function showResultModal(success, score, wrongDetails = []) {
+      const resultDisplay = document.getElementById('result-display');
+      const resultContent = document.getElementById('result-content');
+      
+      if (success) {
+        resultContent.innerHTML = `
+          <div class="text-6xl mb-4">
+            <span class="star" style="animation-delay: 0s">⭐</span>
+            <span class="star" style="animation-delay: 0.2s">🌟</span>
+            <span class="star" style="animation-delay: 0.4s">⭐</span>
+          </div>
+          <h2 class="text-3xl font-extrabold text-green-600 mb-2">Bạn rất xuất sắc!</h2>
+          <p class="text-gray-600 mb-4">Hoàn thành trong ${elapsedTime} giây</p>
+          <div class="text-4xl font-bold text-indigo-600 mb-4">${score} điểm</div>
+          <button onclick="closeResult()" class="px-6 py-3 bg-green-500 text-white font-bold rounded-xl hover:bg-green-600 transition-colors">
+            🎉 Tuyệt vời!
+          </button>
+        `;
+      } else {
+        const wrongHtml = wrongDetails.map(d => `
+          <div class="text-left bg-red-50 p-3 rounded-lg mb-2">
+            <div class="font-bold text-red-600">"${d.text}"</div>
+            <div class="text-gray-600 text-sm">${d.explanation}</div>
+          </div>
+        `).join('');
+        
+        resultContent.innerHTML = `
+          <div class="text-6xl mb-4 shake">😅</div>
+          <h2 class="text-2xl font-extrabold text-red-600 mb-4">Chưa chính xác!</h2>
+          <div class="max-h-60 overflow-auto mb-4">
+            ${wrongHtml}
+          </div>
+          <button onclick="closeResult()" class="px-6 py-3 bg-orange-500 text-white font-bold rounded-xl hover:bg-orange-600 transition-colors">
+            🔄 Thử lại
+          </button>
+        `;
+      }
+      
+      resultDisplay.classList.remove('hidden');
+    }
+
+    function closeResult() {
+      document.getElementById('result-display').classList.add('hidden');
+    }
+
+    // Timer functions
+    function startTimer() {
+      elapsedTime = 0;
+      document.getElementById('timer').textContent = '0';
+      timerInterval = setInterval(() => {
+        elapsedTime++;
+        document.getElementById('timer').textContent = elapsedTime;
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    // Save score
+    async function saveScore(score, time) {
+      if (window.dataSdk) {
+        const result = await window.dataSdk.create({
+          player_name: currentPlayer.name,
+          player_class: currentPlayer.class,
+          score: score,
+          time_seconds: time,
+          played_at: new Date().toISOString()
+        });
+        
+        if (!result.isOk) {
+          console.error("Failed to save score");
+        }
+      }
+    }
+
+    // Render leaderboard
+    function renderLeaderboard() {
+      const list = document.getElementById('leaderboard-list');
+      
+      if (leaderboardData.length === 0) {
+        list.innerHTML = `
+          <div class="text-center text-gray-500 py-8">
+            <div class="text-4xl mb-2">📝</div>
+            <p>Chưa có ai chơi. Hãy là người đầu tiên!</p>
+          </div>
+        `;
+        return;
+      }
+      
+      // Sort by score (desc), then by time (asc)
+      const sorted = [...leaderboardData].sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return a.time_seconds - b.time_seconds;
+      });
+      
+      list.innerHTML = sorted.slice(0, 20).map((entry, index) => {
+        const medals = ['🥇', '🥈', '🥉'];
+        const medal = index < 3 ? medals[index] : `#${index + 1}`;
+        const bgClass = index === 0 ? 'bg-amber-100' : index === 1 ? 'bg-gray-100' : index === 2 ? 'bg-orange-100' : 'bg-white';
+        
+        return `
+          <div class="leaderboard-row ${bgClass} p-4 rounded-xl flex items-center gap-4 shadow">
+            <div class="text-2xl font-bold w-12 text-center">${medal}</div>
+            <div class="flex-1">
+              <div class="font-bold text-gray-800">${entry.player_name}</div>
+              <div class="text-sm text-gray-500">Lớp ${entry.player_class}</div>
+            </div>
+            <div class="text-right">
+              <div class="font-bold text-indigo-600">${entry.score} điểm</div>
+              <div class="text-sm text-gray-500">${entry.time_seconds}s</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Screen navigation
+    function showScreen(screenId) {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('leaderboard-screen').classList.add('hidden');
+      document.getElementById(screenId).classList.remove('hidden');
+    }
+
+    // Event listeners
+    document.getElementById('start-btn').addEventListener('click', () => {
+      const name = document.getElementById('player-name').value.trim();
+      const playerClass = document.getElementById('player-class').value.trim();
+      
+      if (!name || !playerClass) {
+        // Show inline error instead of alert
+        const btn = document.getElementById('start-btn');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '⚠️ Vui lòng nhập đầy đủ thông tin!';
+        btn.classList.add('shake');
+        setTimeout(() => {
+          btn.innerHTML = originalText;
+          btn.classList.remove('shake');
+        }, 2000);
+        return;
+      }
+      
+      currentPlayer = { name, class: playerClass };
+      document.getElementById('display-name').textContent = name;
+      
+      showScreen('game-screen');
+      initializeCards();
+      setupDropZones();
+      startTimer();
+      currentScore = 0;
+      document.getElementById('score').textContent = '0';
+    });
+
+    document.getElementById('check-btn').addEventListener('click', checkAnswers);
+
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      stopTimer();
+      initializeCards();
+      startTimer();
+      currentScore = 0;
+      document.getElementById('score').textContent = '0';
+    });
+
+    document.getElementById('view-leaderboard-btn').addEventListener('click', () => {
+      renderLeaderboard();
+      showScreen('leaderboard-screen');
+    });
+
+    document.getElementById('back-to-login-btn').addEventListener('click', () => {
+      showScreen('login-screen');
+    });
+
+    // Initialize Element SDK
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (config) => {
+          const title = config.game_title || defaultConfig.game_title;
+          const welcome = config.welcome_message || defaultConfig.welcome_message;
+          const bgColor = config.background_color || defaultConfig.background_color;
+          const surfaceColor = config.surface_color || defaultConfig.surface_color;
+          const textColor = config.text_color || defaultConfig.text_color;
+          const primaryColor = config.primary_action_color || defaultConfig.primary_action_color;
+          const secondaryColor = config.secondary_action_color || defaultConfig.secondary_action_color;
+          
+          document.getElementById('game-title').textContent = title;
+          document.getElementById('welcome-text').textContent = welcome;
+          document.getElementById('app').style.background = `linear-gradient(135deg, ${bgColor}, ${primaryColor}, ${secondaryColor})`;
+        },
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.background_color || defaultConfig.background_color,
+              set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); }
+            },
+            {
+              get: () => config.surface_color || defaultConfig.surface_color,
+              set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); }
+            },
+            {
+              get: () => config.text_color || defaultConfig.text_color,
+              set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); }
+            },
+            {
+              get: () => config.primary_action_color || defaultConfig.primary_action_color,
+              set: (v) => { config.primary_action_color = v; window.elementSdk.setConfig({ primary_action_color: v }); }
+            },
+            {
+              get: () => config.secondary_action_color || defaultConfig.secondary_action_color,
+              set: (v) => { config.secondary_action_color = v; window.elementSdk.setConfig({ secondary_action_color: v }); }
+            }
+          ],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ["game_title", config.game_title || defaultConfig.game_title],
+          ["welcome_message", config.welcome_message || defaultConfig.welcome_message]
+        ])
+      });
+    }
+
+    // Initialize Data SDK
+    if (window.dataSdk) {
+      const dataHandler = {
+        onDataChanged(data) {
+          leaderboardData = data;
+          if (!document.getElementById('leaderboard-screen').classList.contains('hidden')) {
+            renderLeaderboard();
+          }
+        }
+      };
+      
+      window.dataSdk.init(dataHandler);
+    }
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9d0f02977304d4a5',t:'MTc3MTYwMTA1OC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
